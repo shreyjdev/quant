@@ -40,15 +40,25 @@ def load_dotenv(path: Path = REPO_ROOT / ".env") -> None:
         os.environ.setdefault(key.strip(), value.strip().strip("'\""))
 
 
-def cmd_login(_: argparse.Namespace) -> int:
+def cmd_login(args: argparse.Namespace) -> int:
     from kiteconnect import KiteConnect
+
+    from qtf.data.sources.kite_login import DEFAULT_REDIRECT, capture_request_token
 
     api_key, api_secret = kite_src.credentials_from_env()
     client = KiteConnect(api_key=api_key)
-    print("1. Open this URL, log in to Kite, and approve the app:\n")
-    print("   " + client.login_url() + "\n")
-    print("2. Paste the full URL you were redirected to (or just the request_token):")
-    token = kite_src.request_token_from(input("> "))
+    redirect = os.environ.get("KITE_REDIRECT_URL", DEFAULT_REDIRECT)
+    token = None
+    if not args.manual:
+        print("Opening Kite login in your browser. Enter your password and 2FA there.")
+        print(f"If no browser opens, visit:\n   {client.login_url()}\n")
+        token = capture_request_token(client.login_url(), redirect)
+        if token is None:
+            print("Did not catch the redirect automatically; falling back to paste.")
+    if token is None:
+        print("Open this URL, log in, then paste the full URL you land on:\n")
+        print("   " + client.login_url() + "\n")
+        token = kite_src.request_token_from(input("> "))
     data = client.generate_session(token, api_secret=api_secret)
     session = kite_src.KiteSession(
         api_key=api_key,
@@ -151,7 +161,9 @@ def cmd_validate(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="qtf", description=__doc__.splitlines()[0])
     sub = p.add_subparsers(dest="command", required=True)
-    sub.add_parser("login", help="daily Kite login").set_defaults(func=cmd_login)
+    lg = sub.add_parser("login", help="daily Kite login (opens the browser)")
+    lg.add_argument("--manual", action="store_true", help="paste the redirect URL instead")
+    lg.set_defaults(func=cmd_login)
     sub.add_parser("status", help="check the saved session").set_defaults(func=cmd_status)
     sub.add_parser("snapshot-instruments", help="save today's instrument master").set_defaults(
         func=cmd_snapshot

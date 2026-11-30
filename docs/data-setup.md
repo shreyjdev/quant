@@ -17,13 +17,13 @@ In `.env` fill in `KITE_API_KEY` and `KITE_API_SECRET` from the Kite developer c
 `.env` is git-ignored. Never paste these values into chat, code or commits.
 
 In the developer console, the app's redirect URL can be `http://127.0.0.1/`. After login the
-browser shows an error page at that address; that is expected, you only need its URL.
+browser lands on a local page that `qtf login` serves while it waits, so nothing needs copying.
 
 ## Every trading day (tokens expire around 06:00 IST)
 
 ```bash
-qtf login                    # opens nothing itself: copy the printed URL into a browser,
-                             # log in, then paste back the URL you land on
+qtf login                    # opens the Kite login in your browser; do password + 2FA there
+                             # (`qtf login --manual` to paste the redirect URL instead)
 qtf status                   # confirms the session and its expiry
 qtf snapshot-instruments     # today's instrument master (keeps a point-in-time history)
 ```
