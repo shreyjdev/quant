@@ -1,0 +1,11 @@
+# Zerodha Margin Trading Facility terms. Source: Zerodha support, MTF FAQs and
+# interest-calculation articles (read 2026-11-30).
+terms:
+  - effective_from: 2024-01-01   # start date not yet verified; earliest backtest use must confirm
+    interest_per_day: 0.0004      # on funded amount, from T+1 until sale
+    brokerage_pct: 0.003          # 0.3% or flat cap, whichever lower
+    brokerage_cap_inr: 20
+    pledge_fee_inr: 15            # + GST, per stock per purchase day
+    unpledge_fee_inr: 15          # + GST, per ISIN per purchase day
+    square_off_fee_inr: 50        # + GST, per order, if Zerodha squares off
+gst_rate: 0.18

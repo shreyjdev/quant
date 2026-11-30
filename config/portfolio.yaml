@@ -1,0 +1,43 @@
+# QUANT_TRADING portfolio configuration. Starting values approved by Shrey on 2026-12-01.
+# Amounts in INR; fractions are of allocated capital.
+portfolio_name: QUANT_TRADING
+allocated_capital: 100000
+deployed: false            # flips to true only after a strategy is approved for live trading
+
+sleeves:
+  equity:
+    max_fraction: 0.60
+    max_mtf_leverage: 1.5  # gross / own capital within the sleeve; 1.0 = cash only
+  options:
+    max_fraction: 0.25
+reserve_min_fraction: 0.15
+
+limits:
+  max_loss_per_trade: 0.02
+  max_options_premium_at_risk: 0.08
+  max_net_nifty_beta: 1.00        # rupee-delta, beta-weighted, as fraction of capital (absolute)
+  max_single_stock: 0.15
+  max_single_sector: 0.35
+  max_stress_loss: 0.10
+  drawdown_halve_risk_at: 0.08
+  drawdown_stop_new_trades_at: 0.12
+
+stress_scenarios:
+  - name: nifty_gap_down_8pct
+    nifty_return: -0.08
+  - name: nifty_gap_up_8pct
+    nifty_return: 0.08
+  - name: vix_up_10pts
+    vix_change_pts: 10
+
+execution:
+  order_tag_prefix: QT        # Kite order tag (max 20 chars) = prefix + strategy code + sequence
+  default_order_type: LIMIT
+  require_approval_per_order: true
+  no_short_leg_into_expiry_day: true
+  no_stock_option_leg_into_expiry: true
+
+reporting:
+  benchmark_equity: NIFTY 50 TRI
+  benchmark_options: cash
+  report_post_tax: true

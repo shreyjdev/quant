@@ -1,0 +1,38 @@
+# Securities Transaction Tax, as a fraction of the stated base. Rows are effective from
+# `effective_from` (inclusive) until the next row for the same key.
+# Sources: NSE circular on STT changes dated 2026-03-31 (Finance Act 2026);
+# Business Today 2026-03-26. Earlier history to be filled from NSE circulars before backtests
+# that start before 2024-10-01.
+rates:
+  - key: option_sale_premium        # paid by seller, on premium
+    effective_from: 2024-10-01
+    rate: 0.0010
+    payer: seller
+  - key: option_sale_premium
+    effective_from: 2026-04-01
+    rate: 0.0015
+    payer: seller
+  - key: option_exercise_intrinsic  # paid by buyer, on settlement (intrinsic) value
+    effective_from: 2024-10-01
+    rate: 0.00125
+    payer: buyer
+  - key: option_exercise_intrinsic
+    effective_from: 2026-04-01
+    rate: 0.0015
+    payer: buyer
+  - key: futures_sale
+    effective_from: 2024-10-01
+    rate: 0.0002
+    payer: seller
+  - key: futures_sale
+    effective_from: 2026-04-01
+    rate: 0.0005
+    payer: seller
+  - key: equity_delivery
+    effective_from: 2016-06-01
+    rate: 0.0010
+    payer: both
+  - key: equity_intraday_sale
+    effective_from: 2016-06-01
+    rate: 0.00025
+    payer: seller

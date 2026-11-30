@@ -1,0 +1,27 @@
+# Secrets: never commit
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+secrets/
+access_token*
+# Data (immutable raw data lives outside git)
+data/*
+!data/README.md
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+# Notebooks output
+.ipynb_checkpoints/
+# Local databases
+*.sqlite
+*.sqlite3
+*.db
