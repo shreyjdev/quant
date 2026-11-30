@@ -7,7 +7,7 @@ Systematic research and trading system for Indian markets (NSE equities, MTF, an
 defined-risk index/stock options), run as a separate virtual book inside a personal
 Zerodha account. Every live order needs explicit human approval.
 
-Status: **Phase 1 setup.** No strategy code yet. See `docs/adr/` for the decisions behind the layout.
+Status: **Phase 1 setup.** Data layer in progress; no strategy code yet. Laptop setup: `docs/data-setup.md`. See `docs/adr/` for the decisions behind the layout.
 
 ## Layout
 
