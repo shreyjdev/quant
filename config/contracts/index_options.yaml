@@ -1,0 +1,24 @@
+# Dated contract specifications for index derivatives. A row applies to contracts whose
+# expiry is on or after `first_expiry` until the next row's first_expiry.
+# Verified against the live Zerodha instrument master on 2026-11-30 where marked.
+underlyings:
+  NIFTY:
+    exchange: NFO
+    settlement: cash
+    lot_sizes:
+      - first_expiry: 2024-11-21
+        lot_size: 75            # Zerodha Z-Connect, Oct 2024
+      - first_expiry: 2026-01-06
+        lot_size: 65            # Kotak Neo bulletin; verified live 2026-11-30
+    expiry_schedule:
+      weekly_weekday: TUE       # verified live 2026-11-30 (1, 8, 15, 22, 29 Dec 2026)
+  BANKNIFTY:
+    exchange: NFO
+    settlement: cash
+    lot_sizes:
+      - first_expiry: 2024-11-21
+        lot_size: 30            # Zerodha Z-Connect, Oct 2024
+      - first_expiry: 2026-01-27
+        lot_size: 30            # verified live 2026-11-30; intermediate 2025 change (35) to be checked
+    expiry_schedule:
+      weekly_weekday: null      # monthly only since Nov 2024
