@@ -8,11 +8,15 @@ dependencies = [
     "pyyaml>=6.0",
     "pandas>=2.2",
     "numpy>=1.26",
+    "pyarrow>=15",
 ]
 
+[project.scripts]
+qtf = "qtf.cli:main"
+
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.5", "mypy>=1.10", "types-PyYAML", "pre-commit>=3.7"]
-research = ["scipy>=1.12", "pyarrow>=15", "matplotlib>=3.8", "jupyter"]
+dev = ["pytest>=8", "ruff>=0.5", "mypy>=1.10", "types-PyYAML", "pandas-stubs", "pre-commit>=3.7"]
+research = ["scipy>=1.12", "matplotlib>=3.8", "jupyter"]
 broker = ["kiteconnect>=5.0"]
 
 [build-system]
@@ -36,6 +40,10 @@ strict = true
 mypy_path = "src"
 packages = ["qtf"]
 plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["kiteconnect", "kiteconnect.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
