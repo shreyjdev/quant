@@ -6,7 +6,8 @@ Commands (all read-only towards the broker):
 - ``qtf status``: show whether today's session is valid.
 - ``qtf snapshot-instruments``: save today's instrument master (NSE, NFO, BSE indices).
 - ``qtf fetch``: download/extend candles for a universe into the local store.
-- ``qtf validate``: run data checks on stored candles.
+- ``qtf clean``: write research-ready candles (pre-listing rows removed) to data/clean.
+- ``qtf validate``: run data checks on stored candles (raw or clean).
 """
 
 from __future__ import annotations
@@ -20,10 +21,11 @@ from pathlib import Path
 import pandas as pd
 
 from qtf.config import REPO_ROOT
+from qtf.data.clean import load_listing_dates, trim_pre_listing
 from qtf.data.sources import kite as kite_src
 from qtf.data.store import CandleStore, InstrumentSnapshots
 from qtf.data.universe import load_universe
-from qtf.data.validate import validate_candles
+from qtf.data.validate import special_sessions, validate_candles
 
 REFERENCE_SYMBOL = ("NSE", "NIFTY 50")
 
@@ -132,23 +134,51 @@ def cmd_fetch(args: argparse.Namespace) -> int:
     return 1 if failures else 0
 
 
-def cmd_validate(args: argparse.Namespace) -> int:
-    store = CandleStore()
-    today = dt.datetime.now(kite_src.IST).date()
+def _reference_dates(store: CandleStore, interval: str, today: dt.date) -> pd.DatetimeIndex | None:
     ref_rows, _ = _resolve([REFERENCE_SYMBOL[1]], REFERENCE_SYMBOL[0], today)
-    ref_dates = None
-    if ref_rows:
-        ref_sym, ref_token = ref_rows[0]
-        ref = store.read(args.interval, "NSE", ref_sym, ref_token)
-        ref_dates = pd.DatetimeIndex(ref["date"]) if not ref.empty else None
+    if not ref_rows:
+        return None
+    ref_sym, ref_token = ref_rows[0]
+    ref = CandleStore(store.root.parents[1], "raw").read(interval, "NSE", ref_sym, ref_token)
+    return pd.DatetimeIndex(ref["date"]) if not ref.empty else None
+
+
+def cmd_clean(args: argparse.Namespace) -> int:
+    raw, clean = CandleStore(), CandleStore(layer="clean")
+    today = dt.datetime.now(kite_src.IST).date()
+    listing = load_listing_dates(args.listing_dates) if args.listing_dates else {}
+    found, _ = _resolve(load_universe(args.universe), args.exchange, today)
+    changed = 0
+    for sym, token in found:
+        df = raw.read(args.interval, args.exchange, sym, token)
+        out, note = trim_pre_listing(df, listing.get(sym))
+        clean.write(out, args.interval, args.exchange, sym, token)
+        if note:
+            changed += 1
+            print(f"  {sym}: {note}")
+    print(f"Cleaned {len(found)} series into data/clean; {changed} changed.")
+    return 0
+
+
+def cmd_validate(args: argparse.Namespace) -> int:
+    store = CandleStore(layer=args.layer)
+    today = dt.datetime.now(kite_src.IST).date()
+    ref_dates = _reference_dates(store, args.interval, today)
     if ref_dates is None:
         print("Reference NIFTY 50 candles not stored; missing-session check skipped.")
     found, _ = _resolve(load_universe(args.universe), args.exchange, today)
+    series = {sym: store.read(args.interval, args.exchange, sym, tok) for sym, tok in found}
+    special = (
+        special_sessions(list(series.values()), ref_dates)
+        if ref_dates is not None and len(series) >= 10
+        else None
+    )
+    if special is not None and len(special):
+        print(f"{len(special)} special sessions (index-only dates) treated as expected.")
     bad = 0
-    for sym, token in found:
-        df = store.read(args.interval, args.exchange, sym, token)
+    for sym, df in series.items():
         is_index = args.exchange == "NSE" and sym.startswith(("NIFTY", "INDIA"))
-        rep = validate_candles(df, ref_dates, expect_volume=not is_index)
+        rep = validate_candles(df, ref_dates, special, expect_volume=not is_index)
         bad += not rep.ok
         print(f"  {sym}: {rep.summary()}")
         if args.verbose:
@@ -181,8 +211,15 @@ def build_parser() -> argparse.ArgumentParser:
     v.add_argument("--universe", required=True)
     v.add_argument("--exchange", default="NSE")
     v.add_argument("--interval", default="day")
+    v.add_argument("--layer", default="raw", choices=["raw", "clean"])
     v.add_argument("-v", "--verbose", action="store_true")
     v.set_defaults(func=cmd_validate)
+    c = sub.add_parser("clean", help="write cleaned candles (pre-listing rows removed)")
+    c.add_argument("--universe", required=True)
+    c.add_argument("--exchange", default="NSE")
+    c.add_argument("--interval", default="day")
+    c.add_argument("--listing-dates", help="path to NSE EQUITY_L.csv (listing dates)")
+    c.set_defaults(func=cmd_clean)
     return p
 
 

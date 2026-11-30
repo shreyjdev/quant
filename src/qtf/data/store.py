@@ -32,8 +32,10 @@ def _safe(name: str) -> str:
 
 
 class CandleStore:
-    def __init__(self, root: Path | None = None) -> None:
-        self.root = (root or data_root()) / "raw" / "candles"
+    def __init__(self, root: Path | None = None, layer: str = "raw") -> None:
+        if layer not in ("raw", "clean"):
+            raise ValueError("layer must be 'raw' or 'clean'")
+        self.root = (root or data_root()) / layer / "candles"
 
     def path(self, interval: str, exchange: str, tradingsymbol: str, token: int) -> Path:
         return self.root / interval / _safe(exchange) / f"{_safe(tradingsymbol)}__{token}.parquet"
@@ -47,6 +49,16 @@ class CandleStore:
     ) -> dt.date | None:
         df = self.read(interval, exchange, tradingsymbol, token)
         return None if df.empty else pd.Timestamp(df["date"].max()).date()
+
+    def write(
+        self, df: pd.DataFrame, interval: str, exchange: str, tradingsymbol: str, token: int
+    ) -> None:
+        """Replace the whole series (used for derived layers, never for raw ingestion)."""
+        p = self.path(interval, exchange, tradingsymbol, token)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix(".tmp")
+        df.reset_index(drop=True).to_parquet(tmp, index=False)
+        tmp.replace(p)
 
     def upsert(
         self, df: pd.DataFrame, interval: str, exchange: str, tradingsymbol: str, token: int
