@@ -36,3 +36,11 @@ def test_fetch_then_validate_end_to_end(tmp_path, monkeypatch: pytest.MonkeyPatc
 
     assert cli.main(["validate", "--universe", str(universe)]) == 0
     assert "0 of 2 series have issues" in capsys.readouterr().out
+
+
+def test_clean_then_validate_clean_layer(tmp_path, monkeypatch: pytest.MonkeyPatch, capsys) -> None:
+    test_fetch_then_validate_end_to_end(tmp_path, monkeypatch, capsys)
+    universe = tmp_path / "u.csv"
+    assert cli.main(["clean", "--universe", str(universe)]) == 0
+    assert not CandleStore(layer="clean").read("day", "NSE", "INFY", 408065).empty
+    assert cli.main(["validate", "--universe", str(universe), "--layer", "clean"]) == 0

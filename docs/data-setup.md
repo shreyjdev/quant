@@ -44,6 +44,23 @@ last stored day so a partial intraday candle is replaced). `--full` re-downloads
 Daily candles come in 2,000-day windows and 1-minute candles in 60-day windows; the tool
 splits and stitches them and paces requests to about 3 per second.
 
+## Cleaning
+
+Raw candles are never edited. `qtf clean` writes research-ready copies to `data/clean/`:
+
+```bash
+qtf clean --universe nifty200 --listing-dates config/universe/EQUITY_L.csv
+qtf validate --universe nifty200 --layer clean -v
+```
+
+`EQUITY_L.csv` is NSE's equity master (with listing dates), downloadable from
+nsearchives.nseindia.com/content/equities/EQUITY_L.csv. Without it, a heuristic drops a sparse
+prefix of stray candles before a long gap. Kite has returned such pre-listing candles for
+some newer listings (MAZDOCK, SBICARD, 360ONE), likely from a reused instrument token.
+
+Special sessions (Saturday Budget days, Muhurat) where NIFTY 50 has a candle but at least 80%
+of listed stocks do not are reported as notes, not missing sessions.
+
 ## Universe
 
 Download the current Nifty 200 constituents CSV from niftyindices.com and save it as

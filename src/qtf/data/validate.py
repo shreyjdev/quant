@@ -11,6 +11,7 @@ import pandas as pd
 class ValidationReport:
     rows: int
     issues: dict[str, list[str]] = field(default_factory=dict)
+    notes: dict[str, list[str]] = field(default_factory=dict)  # expected, not problems
 
     def add(self, check: str, detail: str) -> None:
         self.issues.setdefault(check, []).append(detail)
@@ -20,10 +21,11 @@ class ValidationReport:
         return not self.issues
 
     def summary(self) -> str:
+        notes = "".join(f" (note: {k} {len(v)})" for k, v in sorted(self.notes.items()))
         if self.ok:
-            return f"{self.rows} rows, no issues"
+            return f"{self.rows} rows, no issues{notes}"
         parts = [f"{k}: {len(v)}" for k, v in sorted(self.issues.items())]
-        return f"{self.rows} rows, " + ", ".join(parts)
+        return f"{self.rows} rows, " + ", ".join(parts) + notes
 
 
 def _naive_days(idx: pd.DatetimeIndex) -> pd.DatetimeIndex:
@@ -36,6 +38,7 @@ def _naive_days(idx: pd.DatetimeIndex) -> pd.DatetimeIndex:
 def validate_candles(
     df: pd.DataFrame,
     reference_dates: pd.DatetimeIndex | None = None,
+    special_dates: pd.DatetimeIndex | None = None,
     max_abs_return: float = 0.25,
     expect_volume: bool = True,
 ) -> ValidationReport:
@@ -43,6 +46,9 @@ def validate_candles(
 
     reference_dates: trading days of a reference series (e.g. NIFTY 50) used to detect
     missing sessions. Muhurat sessions on weekends are legitimate and come from it too.
+    special_dates: reference dates that most of the universe lacks (special weekend, Budget
+    and Muhurat sessions where the index has a candle but stocks do not); a series missing
+    one of these is recorded as a note, not an issue. See :func:`special_sessions`.
     max_abs_return: close-to-close moves beyond this are flagged for a corporate-action
     or bad-tick check, not removed.
     """
@@ -77,6 +83,29 @@ def validate_candles(
         days = _naive_days(pd.DatetimeIndex(df["date"]))
         ref = _naive_days(pd.DatetimeIndex(reference_dates))
         window = ref[(ref >= days.min()) & (ref <= days.max())]
+        special = _naive_days(special_dates) if special_dates is not None else window[:0]
         for d in window.difference(days):
-            rep.add("missing_session", str(d.date()))
+            if d in special:
+                rep.notes.setdefault("missing_special_session", []).append(str(d.date()))
+            else:
+                rep.add("missing_session", str(d.date()))
     return rep
+
+
+def special_sessions(
+    series: list[pd.DataFrame], reference_dates: pd.DatetimeIndex, min_share_missing: float = 0.8
+) -> pd.DatetimeIndex:
+    """Reference dates that at least ``min_share_missing`` of the series (among those already
+    listed on that date) lack. These are calendar quirks of the reference index, not gaps."""
+    ref = _naive_days(pd.DatetimeIndex(reference_dates))
+    listed = pd.Series(0, index=ref)
+    present = pd.Series(0, index=ref)
+    for df in series:
+        if df.empty:
+            continue
+        days = _naive_days(pd.DatetimeIndex(df["date"]))
+        alive = (ref >= days.min()) & (ref <= days.max())
+        listed[alive] += 1
+        present[ref.isin(days)] += 1
+    share_missing = 1 - present / listed.where(listed > 0)
+    return pd.DatetimeIndex(share_missing[share_missing >= min_share_missing].index)
