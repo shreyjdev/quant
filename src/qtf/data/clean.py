@@ -23,7 +23,10 @@ def trim_pre_listing(
     SBICARD and 360ONE in Dec 2026), most likely from an instrument token previously used
     by another security. Those rows are not this company's prices.
 
-    If ``listing_date`` is known (NSE ``EQUITY_L.csv``), everything before it is dropped.
+    If ``listing_date`` is known (NSE ``EQUITY_L.csv``), everything before it is dropped,
+    unless the rows before it are dense trading history: NSE resets the listed date after
+    an ISIN change (e.g. a face-value split), so a dense prefix means the date is not a
+    true first listing and is ignored.
     Otherwise a heuristic finds the last gap longer than ``max_gap_days`` that is preceded by
     sparse data (fewer than ``min_prefix_density`` of business days covered) and cuts there.
     """
@@ -36,7 +39,22 @@ def trim_pre_listing(
             cut = cut.tz_localize(dates.dt.tz)
         keep = dates >= cut
         dropped = int((~keep).sum())
-        note = f"dropped {dropped} rows before listing {listing_date}" if dropped else None
+        if not dropped:
+            return df, None
+        # Density of the ~3 months just before the listing date: a real new listing has
+        # (almost) nothing there; a re-dated old listing trades normally.
+        window_start = cut - pd.Timedelta(days=90)
+        recent = int(((dates >= window_start) & (dates < cut)).sum())
+        span = len(pd.bdate_range(window_start.date(), (cut - pd.Timedelta(days=1)).date()))
+        if span and recent / span >= min_prefix_density:
+            # Dense trading history before the "listing" date means the date was reset
+            # (NSE re-dates EQUITY_L after an ISIN change, e.g. NESTLEIND's 2023 split),
+            # not that the company was unlisted. Keep the history; fall through to the
+            # sparse-prefix heuristic, which still catches stray candles.
+            out, note = trim_pre_listing(df, None, max_gap_days, min_prefix_density)
+            ignored = f"listing date {listing_date} ignored: dense history before it"
+            return out, f"{ignored}; {note}" if note else ignored
+        note = f"dropped {dropped} rows before listing {listing_date}"
         return df.loc[keep].reset_index(drop=True), note
 
     gaps = dates.diff().dt.days

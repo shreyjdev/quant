@@ -49,3 +49,18 @@ def test_special_sessions_are_notes_not_issues() -> None:
     assert [d.date() for d in special] == [dt.date(2024, 1, 6)]
     rep = validate_candles(stocks[0], ref, special)
     assert rep.ok and rep.notes == {"missing_special_session": ["2024-01-06"]}
+
+
+def test_reset_listing_date_does_not_cut_dense_history() -> None:
+    # NESTLEIND: decades of history, but EQUITY_L says 01-AUG-2023 after an ISIN change.
+    days = pd.bdate_range("2012-01-02", "2024-06-28").strftime("%Y-%m-%d").tolist()
+    df = candles(days)
+    out, note = trim_pre_listing(df, dt.date(2023, 8, 1))
+    assert len(out) == len(df)
+    assert note == "listing date 2023-08-01 ignored: dense history before it"
+
+
+def test_reset_listing_date_still_removes_stray_prefix() -> None:
+    out, note = trim_pre_listing(_with_stray_prefix(), dt.date(2020, 12, 1))
+    assert out["date"].min().date() == dt.date(2020, 10, 12)
+    assert note and note.startswith("listing date 2020-12-01 ignored") and "heuristic" in note
