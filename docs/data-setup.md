@@ -8,8 +8,10 @@ raises `PermissionError`.
 
 ```bash
 git clone https://github.com/shreyjdev/quant && cd quant
-uv venv && source .venv/bin/activate        # or: python -m venv .venv
-uv pip install -e ".[dev,broker,research]"
+python3.13 -m venv ~/.venvs/quant && source ~/.venvs/quant/bin/activate
+# macOS: keep the venv outside ~/Documents. Files there can get the "hidden" flag, and
+# Python 3.13 skips hidden .pth files, so `qtf` fails with "No module named 'qtf'".
+pip install -e ".[dev,broker,research]"
 cp .env.example .env                        # then edit .env
 ```
 
